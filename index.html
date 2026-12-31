@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Branch Bind — Review Python calls across Git branches</title>
+<style>* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  color: #142f33;
+  background: #f3f5f1;
+  --ink: #112e33;
+  --muted: #4f666a;
+  --edge: #d3dfdc;
+  --accent: #086350;
+  --mono: ui-monospace, Consolas, monospace;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button,
+a,
+select,
+summary {
+  cursor: pointer;
+  font: inherit;
+}
+button,
+select {
+  border: 1px solid #b7cbc4;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 0.55rem 0.85rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+button:hover,
+select:hover {
+  border-color: var(--accent);
+  background: #edf7f2;
+}
+a {
+  color: var(--accent);
+  font-weight: 600;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+button.primary {
+  color: white;
+  background: #096550;
+  border-color: transparent;
+}
+button.primary:hover {
+  background: #0d5144;
+}
+:focus-visible {
+  outline: 3px solid #1875c8;
+  outline-offset: 3px;
+}
+.wrap {
+  width: min(1170px, 92%);
+  margin: auto;
+}
+header {
+  background: #102f32;
+  color: #fff;
+}
+.bar,
+.top,
+.brand,
+.actions,
+.filters,
+.pager,
+.toolbar,
+.topline {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  justify-content: space-between;
+}
+.bar {
+  height: 70px;
+  font-size: 0.9rem;
+}
+.bar a {
+  color: white;
+  text-decoration: none;
+}
+.brand {
+  font-size: 1.35rem;
+  font-weight: 730;
+  letter-spacing: -0.03em;
+}
+.brand svg {
+  fill: currentColor;
+  width: 35px;
+  color: #9dedc4;
+}
+.local {
+  margin-left: auto;
+  margin-right: 1.5rem;
+  font-size: 0.84rem;
+  color: #bde8d8;
+}
+.local:before {
+  content: "";
+  display: inline-block;
+  margin: 0 0.5rem 0.09rem 0;
+  background: #64dfae;
+  width: 0.47rem;
+  height: 0.47rem;
+  border-radius: 50%;
+}
+.top {
+  margin: 2.1rem 0 1.45rem;
+  flex-wrap: wrap;
+}
+.actions {
+  flex-wrap: wrap;
+}
+h1 {
+  font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+  margin-bottom: 0.45rem;
+}
+p,
+footer {
+  color: var(--muted);
+}
+.summary,
+.queue,
+.panel {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+}
+.summary {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(4, 1fr);
+  padding: 1.05rem 0;
+  margin-bottom: 1.15rem;
+}
+.summary div {
+  padding: 0 1.4rem;
+}
+.summary div + div {
+  border-left: 1px solid var(--edge);
+}
+small,
+label {
+  font-weight: 650;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.summary small,
+.kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.71rem;
+}
+.summary strong {
+  display: block;
+  font-size: 1.55rem;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  margin-top: 0.22rem;
+}
+.summary div:first-child {
+  color: var(--accent);
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(265px, 29%) minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: start;
+}
+.queue,
+.panel {
+  padding: 1.2rem;
+  min-width: 0;
+}
+.filters {
+  margin-bottom: 0.5rem;
+}
+select {
+  max-width: 65%;
+  min-width: 55%;
+  width: 62%;
+  padding: 0.4rem;
+  font-size: 0.84rem;
+}
+#rows {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  max-height: 460px;
+  overflow: auto;
+  padding: 3px;
+}
+.item {
+  text-align: left;
+  display: block;
+  padding: 0.85rem 0.95rem;
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  min-width: 0;
+}
+.item[aria-pressed="true"] {
+  background: #effaf4;
+  border-color: #0f755f;
+  box-shadow: inset 3px 0 #0f755f;
+}
+.item strong,
+.item small,
+.path {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.item strong {
+  margin: 0.27rem 0 0.1rem;
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.pill {
+  display: inline-block;
+  border-radius: 5px;
+  color: #874813;
+  background: #ffead1;
+  font-size: 0.74rem;
+  padding: 0.15rem 0.47rem;
+  font-weight: 700;
+}
+.rejected {
+  background: #ffe4df;
+  color: #9c271d;
+}
+.gap {
+  background: #e6ebf6;
+  color: #3f5680;
+}
+.pager {
+  margin-top: 0.85rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.pager button {
+  padding: 0.17rem 0.72rem;
+  font-size: 1.1rem;
+}
+.panel {
+  padding: clamp(1rem, 2vw, 1.9rem);
+}
+.panel h2 {
+  font: 700 1.5rem/1.25 var(--mono);
+  letter-spacing: -0.045em;
+  margin: 0.8rem 0 0.4rem;
+}
+.panel * {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.panel p {
+  font-size: 0.93rem;
+}
+.sources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 1.4rem 0 1.1rem;
+}
+.sources > div {
+  border-left: 2px solid #9abeb1;
+  padding-left: 0.7rem;
+}
+.sources small {
+  color: #366459;
+}
+.path,
+code {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+}
+.sources .path {
+  margin-top: 0.2rem;
+}
+.sources code {
+  display: block;
+  color: #4f6065;
+  margin-top: 0.3rem;
+}
+.map {
+  background: var(--ink);
+  border-radius: 12px;
+  padding: 1.25rem 1.4rem;
+  color: white;
+}
+.map small {
+  color: #b6dad2;
+}
+.map strong {
+  color: white;
+}
+.wires {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24% minmax(0, 1fr);
+  align-items: stretch;
+  position: relative;
+}
+.terminal {
+  margin: 0.43rem 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #437270;
+  background: #1c4144;
+  font: 650 0.96rem/1.45 var(--mono);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.terminal small {
+  font: 600 0.77rem/1.5 var(--mono);
+  color: var(--wire);
+}
+.terminal b {
+  font-weight: 600;
+}
+.wires svg {
+  grid-column: 2 / 3;
+  grid-row: 1/-1;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.message {
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  margin-top: 0.8rem;
+  background: #ecf5ee;
+  color: #18483c;
+  font-size: 0.93rem;
+}
+.map p {
+  color: #edf6f6;
+}
+.map p + p {
+  margin-top: 0.4rem;
+}
+.toolbar {
+  border-top: 1px solid var(--edge);
+  margin-top: 1.3rem;
+  padding-top: 1rem;
+  flex-wrap: wrap;
+}
+.toolbar span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+details {
+  margin: 1.4rem 0 0;
+  padding: 1rem 0;
+  border-top: 1px solid var(--edge);
+}
+summary {
+  font-weight: 600;
+}
+details p {
+  margin: 1rem 0;
+}
+pre {
+  background: #153537;
+  color: white;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 1rem;
+  border-radius: 9px;
+}
+footer {
+  font-size: 0.84rem;
+  padding-bottom: 2.5rem;
+}
+#error {
+  background: #ffe4de;
+  color: #992a12;
+  padding: 0.8rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+@media (max-width: 900px) {
+  .summary div {
+    padding: 0 0.85rem;
+  }
+  .grid {
+    grid-template-columns: minmax(235px, 33%) minmax(0, 1fr);
+  }
+  .map {
+    padding: 0.85rem;
+  }
+  .queue {
+    padding: 0.75rem;
+  }
+  .terminal {
+    padding: 0.5rem;
+    font-size: 0.86rem;
+  }
+}
+@media (max-width: 750px) {
+  .grid {
+    display: flex;
+    flex-direction: column;
+  }
+  .grid > section {
+    width: 100%;
+  }
+  .summary {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+  .summary div:first-child {
+    grid-column: 1/-1;
+  }
+  .summary div + div {
+    border: 0;
+  }
+  .summary strong {
+    font-size: 1.22rem;
+  }
+  #rows {
+    grid-auto-flow: column;
+    grid-auto-columns: min(83%, 245px);
+    max-height: unset;
+    margin-top: 0.4rem;
+  }
+  .item {
+    padding: 0.65rem;
+  }
+  .local {
+    display: none;
+  }
+  .top {
+    margin: 1.35rem 0 1rem;
+  }
+  .bar {
+    height: 58px;
+  }
+  .sources {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .brand {
+    font-size: 1.13rem;
+  }
+  .brand svg {
+    width: 29px;
+  }
+  .map {
+    padding: 0.75rem;
+  }
+  .wires {
+    grid-template-columns: minmax(0, 1fr) 16% minmax(0, 1fr);
+  }
+  .terminal {
+    font-size: 0.83rem;
+    padding: 0.4rem;
+  }
+  .panel h2 {
+    font-size: 1.25rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+  }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 9h6c7 0 9 22 16 22h6M6 31h6c7 0 9-22 16-22h6" stroke="currentColor" fill="none" stroke-width="3.4"/><circle cx="6" cy="9" r="4"/><circle cx="6" cy="31" r="4"/><circle cx="34" cy="9" r="4"/><circle cx="34" cy="31" r="4"/></svg>Branch Bind</div>
+  <span class="local">Runs locally</span>
+  <a href="https://github.com/abdallah-mosulhy/branch-bind#readme">CLI guide ↗</a>
+</div></header>
+<main class="wrap">
+  <div class="top">
+    <div><h1>Review across branches</h1><p>See where a Python call changes when a peer edits the function.</p></div>
+    <div class="actions"><button id="demo">Load demo</button><button id="open" class="primary">Open JSON</button>
+      <input id="file" type="file" accept=".json,application/json" hidden></div>
+  </div>
+  <div id="error" role="alert" hidden></div>
+  <section aria-label="Report overview" class="summary">
+    <div><small id="origin"></small><strong id="agents"></strong></div>
+    <div><small>Checked pairs</small><strong id="total"></strong></div>
+    <div><small>Retargeted</small><strong id="swaps"></strong></div>
+    <div><small>Rejected</small><strong id="fails"></strong></div>
+    <div><small>Gaps</small><strong id="skips"></strong></div>
+  </section>
+  <div class="grid">
+    <section class="queue" aria-label="Review queue">
+      <div class="filters"><label for="who">Review for</label><select id="who"></select></div>
+      <div class="filters"><label for="which">Show</label><select id="which"><option value="">All items</option><option value="retargeted">Retargeted</option><option value="rejected">Rejected</option><option value="gap">Gaps</option></select></div>
+      <div id="rows"></div>
+      <div class="pager"><button id="prev" aria-label="Previous page">←</button><span id="page"></span><button id="next" aria-label="Next page">→</button></div>
+    </section>
+    <section class="panel" aria-label="Selected evidence">
+      <div id="detail" aria-live="polite"></div>
+      <div class="toolbar"><span id="note"></span><button id="save">Save review ↓</button></div>
+    </section>
+  </div>
+  <details><summary>How to check your own branches</summary>
+    <p>Download <a href="https://github.com/abdallah-mosulhy/branch-bind/releases/latest/download/branch_bind.py">branch_bind.py</a>. From your Git repository, replace the names below with your local refs. Set the base to their shared starting commit.</p>
+    <pre>python -I branch_bind.py --base main --agent api=feature/api --agent client=feature/web --json &gt; report.json</pre>
+    <p>Choose <b>Open JSON</b> above. Use a UTF-8 file up to 5 MiB. Reports stay in this page and may contain private file paths and identifiers. The viewer displays evidence from the CLI. It cannot inspect Git branches itself.</p>
+  </details>
+  <footer>Only eligible changed direct calls are checked. A missing finding cannot establish merge safety. Review uncovered cases and run integration tests.</footer>
+</main>
+<script>"use strict";
+const example = {"evaluatedPairs":4,"findings":[{"caller":"client","provider":"api","module":"checkout","line":2,"target":"pricing.quote","baseLine":1,"providerLine":1,"kind":"retargeted","changes":[{"slot":"arg1","before":"amount","after":"currency"},{"slot":"arg2","before":"currency","after":"amount"}],"callerSignature":"(amount, currency)","providerSignature":"(currency, amount)","positional":2,"keywords":[]},{"caller":"client","provider":"api","module":"checkout","line":3,"target":"pricing.quote","baseLine":1,"providerLine":1,"kind":"rejected","reason":"multiple values for argument 'currency'","before":{"arg1":"amount","kw:currency":"currency"},"callerSignature":"(amount, currency)","providerSignature":"(currency, amount)","positional":1,"keywords":["currency"]},{"caller":"stock","provider":"api","module":"warehouse","line":2,"target":"pricing.reserve","baseLine":2,"providerLine":2,"kind":"retargeted","changes":[{"slot":"kw:region","before":"**options[region]","after":"region"}],"callerSignature":"(sku, count, **options)","providerSignature":"(sku, count, *, region=..., **options)","positional":2,"keywords":["region"]}],"gaps":[{"caller":"client","provider":"api","module":"checkout","line":5,"target":"pricing.quote","baseLine":1,"providerLine":1,"reason":"unpacked arguments"}],"format":"branch-bind/1","paths":{"pricing":"pricing.py","checkout":"checkout.py","warehouse":"warehouse.py"},"agents":{"api":null,"client":null,"stock":null},"base":null};
+const $ = (id) => document.getElementById(id);
+const el = (tag, name, text) => {
+  const item = document.createElement(tag);
+  if (name) item.className = name;
+  if (text !== undefined) item.textContent = text;
+  return item;
+};
+const record = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const name = (v) =>
+  typeof v === "string" &&
+  v.length > 0 &&
+  v.length <= 8192 &&
+  !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(v);
+const positive = (v) => Number.isSafeInteger(v) && v > 0;
+const ref = (v) =>
+  v === null ||
+  (typeof v === "string" && /^(?:[\da-f]{40}|[\da-f]{64})$/.test(v));
+function check(value) {
+  if (!value)
+    throw new Error(
+      "Choose a valid branch-bind/1 report. The last report is still open.",
+    );
+}
+function validate(r) {
+  check(
+    record(r) &&
+      r.format === "branch-bind/1" &&
+      record(r.paths) &&
+      record(r.agents) &&
+      ref(r.base),
+  );
+  const names = Object.keys(r.agents);
+  check(
+    names.length >= 2 &&
+      names.length <= 8 &&
+      names.every(
+        (k) => /^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,39}$/.test(k) && ref(r.agents[k]),
+      ),
+  );
+  check(Object.entries(r.paths).every(([k, v]) => name(k) && name(v)));
+  check(
+    Array.isArray(r.findings) &&
+      Array.isArray(r.gaps) &&
+      r.findings.length + r.gaps.length <= 20000,
+  );
+  check(
+    Number.isSafeInteger(r.evaluatedPairs) &&
+      r.evaluatedPairs >= r.findings.length,
+  );
+  const agent = (v) => name(v) && Object.hasOwn(r.agents, v);
+  const path = (v) => name(v) && Object.hasOwn(r.paths, v);
+  const pair = (f) =>
+    agent(f.caller) &&
+    agent(f.provider) &&
+    f.caller !== f.provider &&
+    name(f.target) &&
+    f.target.includes(".") &&
+    path(owner(f)) &&
+    positive(f.providerLine) &&
+    positive(f.line);
+  for (const f of r.findings) {
+    check(
+      record(f) &&
+        pair(f) &&
+        path(f.module) &&
+        name(f.callerSignature) &&
+        name(f.providerSignature),
+    );
+    if (f.kind === "retargeted") {
+      check(
+        Array.isArray(f.changes) &&
+          f.changes.length > 0 &&
+          f.changes.every(
+            (m) => record(m) && name(m.before) && name(m.after) && name(m.slot),
+          ),
+      );
+    } else check(f.kind === "rejected" && name(f.reason));
+  }
+  for (const g of r.gaps) {
+    check(
+      record(g) &&
+        path(g.module) &&
+        name(g.reason) &&
+        (g.target === undefined || name(g.target)) &&
+        (g.line === undefined || positive(g.line)),
+    );
+    check(
+      g.caller === undefined
+        ? agent(g.agent) && g.provider === undefined
+        : pair(g),
+    );
+  }
+  return r;
+}
+const owner = (f) => f.target.slice(0, f.target.lastIndexOf("."));
+const captions = {
+  retargeted: "Retargeted",
+  rejected: "Rejected",
+  gap: "Coverage gap",
+};
+const badge = (kind) => el("span", "pill " + kind, captions[kind]);
+const pageSize = 6;
+let report,
+  entries = [],
+  matches = [],
+  page = 0,
+  selected = 0,
+  pending = 0;
+const pairName = (f) => (f.caller ? f.caller + " → " + f.provider : f.agent);
+function openReport(value) {
+  report = validate(value);
+  entries = [
+    ...report.findings,
+    ...report.gaps.map((g) => ({ ...g, kind: "gap" })),
+  ];
+  const names = Object.keys(report.agents).sort();
+  $("origin").textContent = report.base
+    ? "Base " + report.base.slice(0, 10)
+    : "Synthetic example";
+  $("agents").textContent = names.length + " agents";
+  $("total").textContent = report.evaluatedPairs;
+  $("swaps").textContent = report.findings.filter(
+    (f) => f.kind === "retargeted",
+  ).length;
+  $("fails").textContent =
+    report.findings.length - Number($("swaps").textContent);
+  $("skips").textContent = report.gaps.length;
+  $("who").replaceChildren(
+    new Option("All agents", ""),
+    ...names.map((s) => new Option(s, s)),
+  );
+  $("which").value = "";
+  $("error").hidden = true;
+  filter();
+}
+function filter() {
+  const who = $("who").value,
+    kind = $("which").value;
+  matches = entries.filter(
+    (e) =>
+      (!who || [e.agent, e.caller, e.provider].includes(who)) &&
+      (!kind || e.kind === kind),
+  );
+  jump(0);
+}
+function jump(n) {
+  page = n;
+  selected = n * pageSize;
+  const rows = $("rows");
+  rows.replaceChildren();
+  const end = Math.min(selected + pageSize, matches.length);
+  for (let i = selected; i < end; i++) {
+    const f = matches[i],
+      b = el("button", "item");
+    b.append(
+      badge(f.kind),
+      el("strong", "", f.target || f.module),
+      el(
+        "small",
+        "",
+        pairName(f) +
+          " · " +
+          report.paths[f.module] +
+          (f.line ? ":" + f.line : ""),
+      ),
+    );
+    b.onclick = () => choose(i);
+    rows.append(b);
+  }
+  rows.scrollLeft = rows.scrollTop = 0;
+  $("page").textContent = matches.length
+    ? selected + 1 + "–" + end + " of " + matches.length
+    : "0 items";
+  $("prev").disabled = n === 0;
+  $("next").disabled = end >= matches.length;
+  $("note").textContent =
+    "Review includes " + matches.length + " of " + entries.length + " items";
+  choose(selected);
+}
+
+let resize;
+const colors = ["#9ff4b9", "#ffbd7a", "#9fdaff", "#ebbbfc"];
+function wiring(moves) {
+  const box = el("div", "map"),
+    head = el("div", "topline");
+  head.append(
+    el("small", "kicker", "Current binding"),
+    el("small", "kicker", "With peer change"),
+  );
+  box.append(head);
+  const grid = el("div", "wires");
+  box.append(grid);
+  const shown = moves.slice(0, 12);
+  const dest = shown.map((m) => shown.findIndex((o) => o.before === m.after));
+  const vacant = shown.map((_, i) => i).filter((i) => !dest.includes(i));
+  const links = [];
+  function terminal(m, i, side, row) {
+    const cell = el("div", "terminal");
+    cell.style.gridColumn = side === "before" ? "1" : "3";
+    cell.style.gridRow = String(row + 1);
+    cell.style.setProperty("--wire", colors[i % colors.length]);
+    cell.append(el("small", "", m.slot), el("b", "", m[side]));
+    grid.append(cell);
+    return cell;
+  }
+  shown.forEach((m, i) => {
+    const right = dest[i] >= 0 ? dest[i] : vacant.shift();
+    links.push([terminal(m, i, "before", i), terminal(m, i, "after", right)]);
+  });
+  const ns = "http://www.w3.org/2000/svg",
+    svg = document.createElementNS(ns, "svg");
+  svg.style.gridRow = "1 / span " + shown.length;
+  svg.setAttribute("aria-hidden", "true");
+  grid.append(svg);
+  function draw() {
+    if (!grid.isConnected) return;
+    svg.replaceChildren();
+    const frame = svg.getBoundingClientRect();
+    const mid = (cell) =>
+      cell.getBoundingClientRect().top +
+      cell.getBoundingClientRect().height / 2 -
+      frame.top;
+    links.forEach(([a, b], i) => {
+      const y = mid(a),
+        z = mid(b),
+        w = frame.width;
+      for (const outline of [true, false]) {
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute(
+          "d",
+          "M0 " +
+            y +
+            " C" +
+            w * 0.52 +
+            " " +
+            y +
+            " " +
+            w * 0.48 +
+            " " +
+            z +
+            " " +
+            w +
+            " " +
+            z,
+        );
+        path.setAttribute(
+          "stroke",
+          outline ? "#112e33" : colors[i % colors.length],
+        );
+        path.setAttribute("stroke-width", outline ? "9" : "3");
+        path.setAttribute("fill", "none");
+        svg.append(path);
+      }
+    });
+  }
+  resize = new ResizeObserver(draw);
+  resize.observe(grid);
+  requestAnimationFrame(draw);
+  if (shown.length < moves.length)
+    box.append(el("p", "", "First 12 moves shown. Save review for all moves."));
+  return box;
+}
+function source(agent, role, file, line, sig) {
+  const node = el("div");
+  const commit = report.agents[agent];
+  node.append(
+    el(
+      "small",
+      "",
+      role + " · " + agent + (commit ? " @ " + commit.slice(0, 9) : ""),
+    ),
+    el("span", "path", file + (line ? ":" + line : "")),
+  );
+  if (sig) node.append(el("code", "", sig));
+  return node;
+}
+function choose(index) {
+  selected = index;
+  if (resize) resize.disconnect();
+  Array.from($("rows").children).forEach((b, i) =>
+    b.setAttribute("aria-pressed", String(page * pageSize + i === selected)),
+  );
+  const body = $("detail"),
+    f = matches[index];
+  body.replaceChildren();
+  if (!f) {
+    body.append(
+      el(
+        "h2",
+        "",
+        entries.length ? "No matching items" : "No reported findings",
+      ),
+      el(
+        "p",
+        "",
+        !report.evaluatedPairs
+          ? "Zero pairs checked. Verify the source root and branch tips before proceeding."
+          : entries.length
+            ? "Change the filters to see other items."
+            : "Review unsupported call patterns and test the combined revisions.",
+      ),
+    );
+    return;
+  }
+  const top = el("div", "topline");
+  top.append(badge(f.kind), el("small", "", pairName(f)));
+  body.append(top, el("h2", "", f.target || f.module));
+  const summary =
+    f.kind === "gap"
+      ? "The scanner could not verify this case."
+      : f.kind === "rejected"
+        ? "The call binds on its own branch. The new signature rejects it."
+        : "The call still binds, but at least one input reaches a different parameter.";
+  body.append(el("p", "", summary));
+  const sources = el("div", "sources");
+  sources.append(
+    source(
+      f.caller || f.agent,
+      f.caller ? "Caller" : "Agent",
+      report.paths[f.module],
+      f.line,
+      f.kind !== "gap" ? f.callerSignature : null,
+    ),
+  );
+  if (f.provider)
+    sources.append(
+      source(
+        f.provider,
+        "Provider",
+        report.paths[owner(f)],
+        f.providerLine,
+        f.kind !== "gap" ? f.providerSignature : null,
+      ),
+    );
+  body.append(sources);
+  if (f.kind === "retargeted") body.append(wiring(f.changes));
+  else {
+    const info = el("div", "map");
+    info.append(
+      el(
+        "small",
+        "kicker",
+        f.kind === "gap" ? "Why it was skipped" : "Binding error",
+      ),
+      el("p", "", f.reason),
+    );
+    body.append(info);
+  }
+  const next =
+    f.kind === "gap"
+      ? "Inspect the affected source manually and add a test for the missing case."
+      : f.kind === "rejected"
+        ? "Agree on the public signature and exercise this call against the combined changes."
+        : "Confirm the intended parameter for each input. Check whether a rename alone explains the result.";
+  body.append(el("div", "message", next));
+}
+function save() {
+  const lines = [
+    "Branch Bind • " +
+      ($("who").value || "All agents") +
+      " • " +
+      ($("which").value || "All items"),
+    "Selected " +
+      matches.length +
+      " of " +
+      entries.length +
+      " items. Checked pairs: " +
+      report.evaluatedPairs,
+    "Base " + (report.base || "synthetic example"),
+  ];
+  for (const [k, v] of Object.entries(report.agents))
+    if (v) lines.push(k + " " + v);
+  for (const f of matches) {
+    lines.push(
+      "",
+      captions[f.kind] + " · " + pairName(f) + " · " + (f.target || f.module),
+      report.paths[f.module] + (f.line ? ":" + f.line : ""),
+    );
+    if (f.provider) lines.push(report.paths[owner(f)] + ":" + f.providerLine);
+    if (f.kind !== "gap")
+      lines.push(f.callerSignature + " -> " + f.providerSignature);
+    if (f.kind === "retargeted")
+      for (const m of f.changes)
+        lines.push(m.slot + ": " + m.before + " -> " + m.after);
+    else lines.push(f.reason);
+  }
+  lines.push(
+    "",
+    "Review all known gaps and run integration tests. This is a filtered view.",
+  );
+  const link = el("a");
+  link.href = URL.createObjectURL(
+    new Blob([lines.join("\n") + "\n"], { type: "text/plain;charset=utf-8" }),
+  );
+  link.download = "branch-bind-review.txt";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 3000);
+}
+$("save").onclick = save;
+$("open").onclick = () => $("file").click();
+$("file").onchange = async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const token = ++pending;
+  event.target.value = "";
+  try {
+    if (file.size > 5 * 1024 * 1024) throw new RangeError();
+    const raw = await file.text();
+    if (token === pending) openReport(JSON.parse(raw));
+  } catch (e) {
+    if (token === pending) {
+      $("error").textContent =
+        e instanceof RangeError
+          ? "Choose a report up to 5 MiB. The last report is still open."
+          : "Invalid report. Choose UTF-8 JSON generated by Branch Bind. The last report is still open.";
+      $("error").hidden = false;
+    }
+  }
+};
+$("demo").onclick = () => {
+  pending++;
+  openReport(example);
+};
+$("who").onchange = $("which").onchange = filter;
+$("prev").onclick = () => jump(page - 1);
+$("next").onclick = () => jump(page + 1);
+openReport(example);
+</script>
+</body></html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Branch Bind — Review Python calls across Git branches</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 9h6c7 0 9 22 16 22h6M6 31h6c7 0 9-22 16-22h6" stroke="currentColor" fill="none" stroke-width="3.4"/><circle cx="6" cy="9" r="4"/><circle cx="6" cy="31" r="4"/><circle cx="34" cy="9" r="4"/><circle cx="34" cy="31" r="4"/></svg>Branch Bind</div>
+  <span class="local">Runs locally</span>
+  <a href="https://github.com/abdallah-mosulhy/branch-bind#readme">CLI guide ↗</a>
+</div></header>
+<main class="wrap">
+  <div class="top">
+    <div><h1>Review across branches</h1><p>See where a Python call changes when a peer edits the function.</p></div>
+    <div class="actions"><button id="demo">Load demo</button><button id="open" class="primary">Open JSON</button>
+      <input id="file" type="file" accept=".json,application/json" hidden></div>
+  </div>
+  <div id="error" role="alert" hidden></div>
+  <section aria-label="Report overview" class="summary">
+    <div><small id="origin"></small><strong id="agents"></strong></div>
+    <div><small>Checked pairs</small><strong id="total"></strong></div>
+    <div><small>Retargeted</small><strong id="swaps"></strong></div>
+    <div><small>Rejected</small><strong id="fails"></strong></div>
+    <div><small>Gaps</small><strong id="skips"></strong></div>
+  </section>
+  <div class="grid">
+    <section class="queue" aria-label="Review queue">
+      <div class="filters"><label for="who">Review for</label><select id="who"></select></div>
+      <div class="filters"><label for="which">Show</label><select id="which"><option value="">All items</option><option value="retargeted">Retargeted</option><option value="rejected">Rejected</option><option value="gap">Gaps</option></select></div>
+      <div id="rows"></div>
+      <div class="pager"><button id="prev" aria-label="Previous page">←</button><span id="page"></span><button id="next" aria-label="Next page">→</button></div>
+    </section>
+    <section class="panel" aria-label="Selected evidence">
+      <div id="detail" aria-live="polite"></div>
+      <div class="toolbar"><span id="note"></span><button id="save">Save review ↓</button></div>
+    </section>
+  </div>
+  <details><summary>How to check your own branches</summary>
+    <p>Download <a href="https://github.com/abdallah-mosulhy/branch-bind/releases/latest/download/branch_bind.py">branch_bind.py</a>. From your Git repository, replace the names below with your local refs. Set the base to their shared starting commit.</p>
+    <pre>python -I branch_bind.py --base main --agent api=feature/api --agent client=feature/web --json &gt; report.json</pre>
+    <p>Choose <b>Open JSON</b> above. Use a UTF-8 file up to 5 MiB. Reports stay in this page and may contain private file paths and identifiers. The viewer displays evidence from the CLI. It cannot inspect Git branches itself.</p>
+  </details>
+  <footer>Only eligible changed direct calls are checked. A missing finding cannot establish merge safety. Review uncovered cases and run integration tests.</footer>
+</main>
+<script>/*SCRIPT*/</script>
+</body></html>
