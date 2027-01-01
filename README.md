@@ -1,10 +1,17 @@
-# Branch Bind
+# Branch Bind · Python call checks across parallel Git branches
 
 **One agent swaps two Python parameters. A second agent adds a positional call. Git merges the files cleanly. Where does each argument go?**
 
-[Try the interactive example](https://abdallah-mosulhy.github.io/branch-bind/) · [Single Python file](https://github.com/abdallah-mosulhy/branch-bind/releases/latest/download/branch_bind.py) · [Offline viewer](https://github.com/abdallah-mosulhy/branch-bind/releases/latest/download/branch-bind.html) · [Agent Skill](https://github.com/abdallah-mosulhy/branch-bind/releases/latest/download/branch-bind-skill.zip) · [العربية](README.ar.md)
+[Try the interactive example](https://abdallah-mosulhy.github.io/branch-bind/) · [Single Python file](https://github.com/abdallah-mosulhy/branch-bind/releases/latest/download/branch_bind.py) · [Offline viewer](https://github.com/abdallah-mosulhy/branch-bind/releases/latest/download/branch-bind.html) · [Agent Skill](https://github.com/abdallah-mosulhy/branch-bind/releases/latest/download/branch-bind-skill.zip) · [العربية](README.ar.md) · [More examples](https://abdallah-mosulhy.github.io/kitfold-html/examples.html)
+
+[![Inspect a Python argument conflict and filter the review by worker](walkthrough.gif)](https://abdallah-mosulhy.github.io/branch-bind/)
+
+<details>
+<summary>View the original still image</summary>
 
 [![The first argument moves from amount to currency and the second moves from currency to amount.](preview.png)](https://abdallah-mosulhy.github.io/branch-bind/)
+
+</details>
 
 Branch Bind compares **2–8 local Git tips** against a shared starting commit. It pairs added or changed direct calls on one branch with signature edits on another, tests how Python binds the supplied slots, then gives each worker a review list. Use it with separate worktrees, multiple coding agents or ordinary feature branches.
 
@@ -94,3 +101,8 @@ The 29 tests include temporary Git histories where a clean text merge still chan
 For broad API changes see [Griffe](https://mkdocstrings.github.io/griffe/). For wider worktree overlap detection see [Grove](https://github.com/NathanDrake2406/grove). Branch Bind concentrates on the exact cross-branch call and its individual parameter assignments.
 
 [MIT license](LICENSE)
+
+## Related tools
+
+- [Delegate Latch](https://github.com/abdallah-mosulhy/delegate-latch) — Give one agent the task. See when another needs to review it again.
+- [Worktree Wires](https://github.com/abdallah-mosulhy/worktree-wires) — Find the frontend connected to the wrong local backend.
